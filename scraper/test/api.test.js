@@ -91,6 +91,20 @@ test('a wrong password shows on the login, and fixing it syncs again', async () 
   assert.deepEqual(runs.at(-1), { company: 'max', daysBack: 30, monthsBack: undefined });
 });
 
+test('syncing one login with full pulls the whole history again; without it, the usual window', async () => {
+  const added = await (
+    await call('POST', '/accounts', { company: 'leumi', credentials: { username: 'a', password: 'b' } })
+  ).json();
+  await queue.idle;
+  assert.equal((await call('POST', `/accounts/${added.id}/sync`, { full: true })).status, 202);
+  await queue.idle;
+  assert.deepEqual(runs.at(-1), { company: 'leumi', daysBack: 30, monthsBack: 48 });
+  assert.equal((await call('POST', `/accounts/${added.id}/sync`)).status, 202);
+  await queue.idle;
+  assert.deepEqual(runs.at(-1), { company: 'leumi', daysBack: 30, monthsBack: undefined });
+  await call('DELETE', `/accounts/${added.id}`);
+});
+
 test('sync now runs every login', async () => {
   const before = runs.length;
   assert.equal((await call('POST', '/sync')).status, 202);

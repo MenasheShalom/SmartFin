@@ -133,6 +133,12 @@ export function useConnectionMutations() {
       mutationFn: (id: string) => api<Connection>(`/api/connections/${id}/sync`, { method: "POST" }),
       onSuccess,
     }),
+    /** One login again, its whole history, as when it was first added */
+    syncFullHistory: useMutation({
+      mutationFn: (id: string) =>
+        api<Connection>(`/api/connections/${id}/sync?full=true`, { method: "POST" }),
+      onSuccess,
+    }),
     syncAll: useMutation({
       mutationFn: () => api<Connection[]>("/api/connections/sync", { method: "POST" }),
       onSuccess,

@@ -172,12 +172,12 @@ function ConnectionSheet({
 }) {
   const [companyId, setCompanyId] = useState(connection?.company ?? "");
   const [values, setValues] = useState<Record<string, string>>({});
-  const { add, update, remove } = useConnectionMutations();
+  const { add, update, remove, syncFullHistory } = useConnectionMutations();
   const toast = useToast();
   const company = companies.find((c) => c.id === companyId);
   const fields = company?.login_fields ?? [];
   const complete = fields.length > 0 && fields.every((f) => (values[f] ?? "").trim() !== "");
-  const pending = add.isPending || update.isPending || remove.isPending;
+  const pending = add.isPending || update.isPending || remove.isPending || syncFullHistory.isPending;
   const mutationError = add.error ?? update.error;
 
   const submit = () => {
@@ -200,6 +200,17 @@ function ConnectionSheet({
     remove.mutate(connection.id, {
       onSuccess: () => {
         toast("החיבור הוסר.");
+        onClose();
+      },
+      onError: (err) => toast(errorMessage(err)),
+    });
+  };
+
+  const onFullHistory = () => {
+    if (!connection) return;
+    syncFullHistory.mutate(connection.id, {
+      onSuccess: () => {
+        toast("מוריד מחדש את כל ההיסטוריה שהבנק נותן; זה יכול לקחת כמה דקות.");
         onClose();
       },
       onError: (err) => toast(errorMessage(err)),
@@ -281,6 +292,11 @@ function ConnectionSheet({
         <button type="submit" className="button" disabled={!complete || pending}>
           {connection ? "עדכון פרטי הכניסה" : "חיבור"}
         </button>
+        {connection && (
+          <button type="button" className="button button--secondary" onClick={onFullHistory} disabled={pending}>
+            הורדה מחדש של כל ההיסטוריה
+          </button>
+        )}
         {connection && (
           <button type="button" className="button button--danger" onClick={onDelete} disabled={pending}>
             ניתוק

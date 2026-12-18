@@ -167,5 +167,8 @@ def sync_all(settings: SettingsDep) -> list[Connection]:
 
 
 @router.post("/{connection_id}/sync", status_code=202)
-def sync_one(connection_id: ConnectionId, settings: SettingsDep) -> Connection:
-    return _connection(call_scraper(settings, "POST", f"/accounts/{connection_id}/sync"))
+def sync_one(connection_id: ConnectionId, settings: SettingsDep, full: bool = False) -> Connection:
+    """Sync one login now; full=true pulls the whole history again, as when it was first added."""
+    return _connection(
+        call_scraper(settings, "POST", f"/accounts/{connection_id}/sync", {"full": True} if full else None)
+    )

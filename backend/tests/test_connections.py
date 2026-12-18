@@ -166,3 +166,10 @@ def test_sync_one_login_with_its_saved_credentials(api):
     # Nothing but the id is sent: the scraper uses the login it already has
     method, path, _, body = FakeScraper.requests[-1]
     assert (method, path, body) == ("POST", f"/accounts/{LEUMI['id']}/sync", None)
+
+
+def test_sync_one_login_its_whole_history_again(api):
+    response = api.post(f"/api/connections/{LEUMI['id']}/sync?full=true")
+    assert response.status_code == 202
+    method, path, _, body = FakeScraper.requests[-1]
+    assert (method, path, body) == ("POST", f"/accounts/{LEUMI['id']}/sync", {"full": True})

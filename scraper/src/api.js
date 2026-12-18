@@ -67,8 +67,11 @@ export function createApi({ store, queue, token, log = console }) {
     if (match) {
       const [, id, sync] = match;
       if (method === 'POST' && sync) {
-        await store.get(id);
-        queue.enqueue([id]);
+        // { "full": true } pulls the whole history again, as when the login was first added
+        const { full = false } = await readJson(request);
+        const account = await store.get(id);
+        if (full) log.log(`[${account.company}] full-history sync asked from the web app`);
+        queue.enqueue([id], { firstSync: full === true });
         return [202, view(await store.get(id))];
       }
       if (method === 'PUT' && !sync) {
