@@ -9,8 +9,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.budgeting import money
-from app.models import Account, AccountType, Category, CategoryKind, Transaction, in_cashflow
+from app.models import Category, CategoryKind, Transaction, in_cashflow
 from app.months import format_month, next_month
+from app.uncategorized import uncategorized_txns
 
 # How many categories get a color of their own; the rest share "other"
 COLOR_SLOTS = 7
@@ -116,22 +117,9 @@ def month_spending(session: Session, first_day: date, today: date) -> MonthSpend
     ]
     lines.sort(key=lambda line: (-line.total, line.name))
 
-    # Same rule as the history: money into a bank account is income, everything else is spending
-    uncategorized = Decimal(0)
-    if last >= first_day:
-        rows = session.execute(
-            select(Transaction.amount, Account.account_type)
-            .join(Account, Account.id == Transaction.account_id)
-            .where(
-                Transaction.date >= first_day,
-                Transaction.date <= last,
-                Transaction.category_id.is_(None),
-                in_cashflow(),
-            )
-        )
-        for amount, account_type in rows:
-            if not (amount > 0 and account_type == AccountType.BANK):
-                uncategorized -= money(amount)
+    uncategorized = sum(
+        (txn.spending for txn in uncategorized_txns(session, first_day, last)), Decimal(0)
+    )
 
     return MonthSpending(
         month=format_month(first_day),

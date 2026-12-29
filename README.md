@@ -373,8 +373,10 @@ For each month:
 - **The end-of-month forecast** projects day-to-day spending from the pace so far, blended with
   the plan early in the month (the pace counts more as the month goes on).
 
-Income never counts as spending. Uncategorized transactions are left out of the plan, and the
-app says how much is waiting to be sorted.
+Income never counts as spending. Transactions waiting for a category count too: money out as
+day-to-day spending, a refund to a card as less spending, and money into a bank account as
+income, the same way as in the history. The home and weekly screens say how much of the spending
+isn't sorted yet. A fixed bill that isn't sorted counts as day-to-day spending until it is.
 
 ### Transactions dated later in the month
 

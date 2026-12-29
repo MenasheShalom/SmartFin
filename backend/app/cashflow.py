@@ -4,8 +4,8 @@ Expected income, minus fixed bills, minus the savings goal, leaves the budget fo
 ("variable") spending, split into Sunday-to-Saturday weeks. The end-of-month forecast
 projects variable spending from the pace so far, leaning on the plan early in the month.
 
-Uncategorized transactions are left out of every number (and counted separately), since an
-uncategorized bank debit is as likely a card bill as a purchase.
+Uncategorized transactions count too (see app/uncategorized.py): money out as day-to-day
+spending, money into the bank as income. How much of the numbers they are is given separately.
 """
 
 from collections import defaultdict
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.budgeting import money
 from app.models import Budget, Category, CategoryKind, MonthlyPlan, Transaction, in_cashflow
 from app.months import format_month, next_month
+from app.uncategorized import uncategorized_txns
 
 INCOME_HISTORY_MONTHS = 3
 
@@ -37,6 +38,8 @@ class Week(BaseModel):
     end: date
     budget: Decimal
     spent: Decimal
+    # The part of `spent` with no category yet; negative when it's mostly refunds
+    uncategorized_spent: Decimal
     remaining: Decimal
     is_current: bool
     is_past: bool
@@ -66,6 +69,8 @@ class CashFlow(BaseModel):
     current_week_per_day: Decimal | None
     uncategorized_count: int
     uncategorized_net: Decimal
+    # The part of variable_spent with no category yet
+    uncategorized_spent: Decimal
     # Transactions dated after today but in this month (installments, for one): they count in
     # the month's numbers above; this is how many there are and the money out among them
     upcoming_count: int = 0
@@ -80,10 +85,16 @@ def month_start_offset(start: date, months_back: int) -> date:
     return date(year, month, 1)
 
 
-def daily_totals(session: Session, first: date, last: date) -> list[tuple[date, int | None, Decimal, int]]:
+def daily_totals(session: Session, first: date, last: date) -> list[tuple[date, int, Decimal, int]]:
+    """Net amount and count per day and category, for the transactions that have one"""
     rows = session.execute(
         select(Transaction.date, Transaction.category_id, func.sum(Transaction.amount), func.count())
-        .where(Transaction.date >= first, Transaction.date <= last, in_cashflow())
+        .where(
+            Transaction.date >= first,
+            Transaction.date <= last,
+            Transaction.category_id.is_not(None),
+            in_cashflow(),
+        )
         .group_by(Transaction.date, Transaction.category_id)
     )
     return [(day, category_id, money(total), count) for day, category_id, total, count in rows]
@@ -116,19 +127,25 @@ def compute(session: Session, start: date, today: date) -> CashFlow:
     # This month, day by day: the whole month, including what's dated after today
     net: dict[int, Decimal] = defaultdict(Decimal)
     variable_by_day: dict[date, Decimal] = defaultdict(Decimal)
-    uncategorized_count, uncategorized_net = 0, Decimal(0)
+    uncategorized_by_day: dict[date, Decimal] = defaultdict(Decimal)
+    uncategorized_count, uncategorized_income = 0, Decimal(0)
     upcoming_count, upcoming_out = 0, Decimal(0)
     for day, category_id, total, count in daily_totals(session, start, last):
         if day > today:
             upcoming_count += count
             upcoming_out -= min(total, Decimal(0))
-        if category_id is None:
-            uncategorized_count += count
-            uncategorized_net += total
-            continue
         net[category_id] += total
         if category_id in variable_ids:
             variable_by_day[day] -= total
+    for txn in uncategorized_txns(session, start, last):
+        if txn.date > today:
+            upcoming_count += 1
+            upcoming_out += max(txn.spending, Decimal(0))
+        uncategorized_count += 1
+        uncategorized_income += txn.income
+        uncategorized_by_day[txn.date] += txn.spending
+        variable_by_day[txn.date] += txn.spending
+    uncategorized_spent = sum(uncategorized_by_day.values(), Decimal(0))
 
     # The previous months: last month's fixed bills and recent income
     history_start = month_start_offset(start, INCOME_HISTORY_MONTHS)
@@ -138,11 +155,13 @@ def compute(session: Session, start: date, today: date) -> CashFlow:
     for day, category_id, total, _ in daily_totals(session, history_start, start - timedelta(days=1)):
         if category_id in income_ids:
             income_by_month[day.replace(day=1)] += total
-        if day >= previous_start and category_id is not None:
+        if day >= previous_start:
             previous_net[category_id] += total
+    for txn in uncategorized_txns(session, history_start, start - timedelta(days=1)):
+        income_by_month[txn.date.replace(day=1)] += txn.income
 
     plan = session.scalars(select(MonthlyPlan).where(MonthlyPlan.month == start)).one_or_none()
-    income_received = money(sum((net[i] for i in income_ids), Decimal(0)))
+    income_received = money(sum((net[i] for i in income_ids), uncategorized_income))
     if plan and plan.expected_income is not None:
         expected_income, income_is_estimate = money(plan.expected_income), False
     else:
@@ -207,6 +226,12 @@ def compute(session: Session, start: date, today: date) -> CashFlow:
                 end=week_end,
                 budget=budget,
                 spent=spent,
+                uncategorized_spent=money(
+                    sum(
+                        (v for d, v in uncategorized_by_day.items() if week_start <= d <= week_end),
+                        Decimal(0),
+                    )
+                ),
                 remaining=money(budget - spent),
                 is_current=week_start <= today <= week_end,
                 is_past=week_end < today,
@@ -238,7 +263,8 @@ def compute(session: Session, start: date, today: date) -> CashFlow:
         weeks=weeks,
         current_week_per_day=per_day,
         uncategorized_count=uncategorized_count,
-        uncategorized_net=money(uncategorized_net),
+        uncategorized_net=money(uncategorized_income - uncategorized_spent),
+        uncategorized_spent=money(uncategorized_spent),
         upcoming_count=upcoming_count,
         upcoming_out=money(upcoming_out),
     )

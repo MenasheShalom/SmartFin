@@ -19,6 +19,7 @@ from app.models import (
     in_cashflow,
 )
 from app.months import format_month, next_month
+from app.uncategorized import uncategorized_txns
 
 
 class MonthHistory(BaseModel):
@@ -90,21 +91,11 @@ def monthly_history(session: Session, today: date) -> list[MonthHistory]:
         elif kind is not None:
             expenses[day.replace(day=1)] -= money(total)
 
-    # Not sorted yet: the totals shouldn't wait for that. Money out of any account is spending;
-    # money into a card is a refund, which reduces it; money into a bank account is income.
-    # (Bills for synced cards are marked out of the cash flow automatically; an uncategorized
-    # bill for another card counts as spending, as it's the only record of it.)
-    uncategorized = session.execute(
-        select(Transaction.date, Transaction.amount, Account.account_type)
-        .join(Account, Account.id == Transaction.account_id)
-        .where(Transaction.date <= month_end, Transaction.category_id.is_(None), in_cashflow())
-    )
-    for day, amount, account_type in uncategorized:
-        month = day.replace(day=1)
-        if amount > 0 and account_type == AccountType.BANK:
-            income[month] += money(amount)
-        else:
-            expenses[month] -= money(amount)
+    # Not sorted yet: the totals shouldn't wait for that
+    for txn in uncategorized_txns(session, None, month_end):
+        month = txn.date.replace(day=1)
+        income[month] += txn.income
+        expenses[month] += txn.spending
 
     months, month = [], first.replace(day=1)
     current = today.replace(day=1)
