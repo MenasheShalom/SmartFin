@@ -50,7 +50,9 @@ transaction counts in the cash flow unless it is out_of_cashflow: a bank charge 
 SmartFin also syncs is marked so automatically (the card's own purchases are already counted),
 and the user marks others by hand (moving money to savings or investments, a loan between
 family). set_out_of_cashflow changes the mark; don't clear it on card bills.
-Uncategorized transactions are left out of the cash-flow and budget numbers and counted separately.
+Uncategorized transactions count in the cash flow and the history: money out as day-to-day
+spending, money into the bank as income (uncategorized_spent says how much of the spending they
+are). Budgets per category can't include them, so there they are only counted separately.
 Weeks run Sunday to Saturday. Months are written YYYY-MM. Start with get_cash_flow for questions
 about this month, and get_history for trends.
 

@@ -57,6 +57,8 @@ export interface Week {
   end: string;
   budget: Money;
   spent: Money;
+  /** The part of `spent` with no category yet */
+  uncategorized_spent: Money;
   remaining: Money;
   is_current: boolean;
   is_past: boolean;
@@ -83,6 +85,8 @@ export interface CashFlow {
   current_week_per_day: Money | null;
   uncategorized_count: number;
   uncategorized_net: Money;
+  /** The part of variable_spent with no category yet */
+  uncategorized_spent: Money;
   /** Transactions dated after today but in this month (installments): already counted above */
   upcoming_count: number;
   upcoming_out: Money;

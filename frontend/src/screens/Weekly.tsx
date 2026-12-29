@@ -91,6 +91,11 @@ function WeekCard({ week, index, open, onToggle }: { week: Week; index: number; 
         <span className={remaining < 0 ? "neg" : "muted"} style={{ fontSize: 13 }}>
           <Money value={week.spent} decimals={0} /> מתוך <Money value={week.budget} decimals={0} />
         </span>
+        {toNumber(week.uncategorized_spent) > 0 && (
+          <span className="muted" style={{ fontSize: 13 }}>
+            מתוכם <Money value={week.uncategorized_spent} decimals={0} /> עוד לא סווגו
+          </span>
+        )}
       </button>
       {open && <WeekTransactions week={week} />}
     </section>

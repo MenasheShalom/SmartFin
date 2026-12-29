@@ -70,9 +70,9 @@ export function HomeScreen() {
                 {uncategorized.data!.length === 1
                   ? "תנועה אחת מחכה לסיווג"
                   : `${uncategorized.data!.length} תנועות מחכות לסיווג`}
-                {flow.data.uncategorized_count > 0 && (
+                {toNumber(flow.data.uncategorized_spent) > 0 && (
                   <small>
-                    החישובים לא כוללים עדיין <Money value={-toNumber(flow.data.uncategorized_net)} /> מהחודש
+                    <Money value={flow.data.uncategorized_spent} decimals={0} /> מההוצאות החודש עוד לא סווגו
                   </small>
                 )}
               </span>

@@ -456,7 +456,8 @@ def test_set_out_of_cashflow(engine, settings, data):
         ("מחוץ לתזרים", "-80.00"),
     ]
     flow = call(engine, settings, "get_cash_flow", month="2026-09")
-    assert flow["variable_spent"] == "500.00"
+    # The groceries and the 50 with no category yet
+    assert flow["variable_spent"] == "550.00"
 
     call(engine, settings, "set_out_of_cashflow", transaction_ids=[wolt["id"]], out_of_cashflow=None)
     totals = call(engine, settings, "spending_by_category", month="2026-09")["result"]
